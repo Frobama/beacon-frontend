@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-ARG NEXT_PUBLIC_GRAPHQL_URL=http://localhost:3001/graphql
+ARG NEXT_PUBLIC_GRAPHQL_URL=/graphql
 ENV NEXT_PUBLIC_GRAPHQL_URL=$NEXT_PUBLIC_GRAPHQL_URL
 RUN npm run build
 
