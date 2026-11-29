@@ -7,6 +7,8 @@ export type IncidentStatus =
   | 'MITIGATING'
   | 'RESOLVED'
   | 'POSTMORTEM';
+export type PostmortemStatus = 'DRAFT' | 'PUBLISHED';
+export type PostmortemOrigin = 'MCP' | 'HUMAN';
 
 export const SEVERITIES: Severity[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 export const STATUSES: IncidentStatus[] = [
@@ -41,6 +43,8 @@ export interface IncidentDetail extends IncidentSummary {
   resolvedAt: string | null;
   timeline: TimelineEvent[];
   alerts: IncidentAlert[] | null;
+  aiAnalysis?: AiAnalysis | null;
+  postmortem?: PostmortemSummary | null;
 }
 
 export interface AlertLabel {
@@ -57,6 +61,52 @@ export interface IncidentAlert {
   labels: AlertLabel[];
   firstReceivedAt: string;
   lastReceivedAt: string;
+}
+
+export interface AlertGroup {
+  key: string;
+  reason: string;
+  service?: string | null;
+  alertIds: string[];
+}
+
+export interface SeveritySuggestion {
+  severity: Severity;
+  justification: string;
+  confidence: number;
+}
+
+export interface SimilarIncident {
+  incidentId: string;
+  title: string;
+  service: string;
+  severity: Severity;
+  resolvedAt?: string | null;
+  similarity: number;
+  resolutionSummary?: string | null;
+}
+
+export interface AiAnalysis {
+  summary: string;
+  alertGroups: AlertGroup[];
+  severitySuggestion: SeveritySuggestion;
+  similarIncidents: SimilarIncident[];
+}
+
+export interface PostmortemSummary {
+  incidentId: string;
+  status: PostmortemStatus;
+  origin: PostmortemOrigin;
+  updatedAt: string;
+  incidentTitle?: string | null;
+  service?: string | null;
+}
+
+export interface PostmortemDetail extends PostmortemSummary {
+  contentMarkdown: string;
+  createdAt: string;
+  publishedAt?: string | null;
+  updatedBy?: string | null;
 }
 
 export interface Team {
@@ -151,6 +201,71 @@ export const GET_INCIDENT = gql`
         firstReceivedAt
         lastReceivedAt
       }
+      postmortem {
+        incidentId
+        status
+        origin
+        updatedAt
+      }
+    }
+  }
+`;
+
+export const GET_INCIDENT_AI_ANALYSIS = gql`
+  query IncidentAiAnalysis($id: ID!) {
+    incident(id: $id) {
+      id
+      aiAnalysis {
+        summary
+        alertGroups {
+          key
+          reason
+          service
+          alertIds
+        }
+        severitySuggestion {
+          severity
+          justification
+          confidence
+        }
+        similarIncidents {
+          incidentId
+          title
+          service
+          severity
+          resolvedAt
+          similarity
+          resolutionSummary
+        }
+      }
+    }
+  }
+`;
+
+export const GET_POSTMORTEM = gql`
+  query Postmortem($incidentId: ID!) {
+    postmortem(incidentId: $incidentId) {
+      incidentId
+      contentMarkdown
+      status
+      origin
+      createdAt
+      updatedAt
+      publishedAt
+      updatedBy
+    }
+  }
+`;
+
+export const LIST_POSTMORTEMS = gql`
+  query Postmortems {
+    postmortems {
+      incidentId
+      incidentTitle
+      service
+      status
+      origin
+      updatedAt
     }
   }
 `;
@@ -201,6 +316,12 @@ export const INCIDENT_UPDATED = gql`
         }
         firstReceivedAt
         lastReceivedAt
+      }
+      postmortem {
+        incidentId
+        status
+        origin
+        updatedAt
       }
     }
   }
@@ -267,6 +388,48 @@ export const RESOLVE_INCIDENT = gql`
   mutation ResolveIncident($id: ID!) {
     resolveIncident(id: $id) {
       id
+    }
+  }
+`;
+
+export const APPLY_SUGGESTED_SEVERITY = gql`
+  mutation ApplySuggestedSeverity($id: ID!, $severity: Severity!) {
+    applySuggestedSeverity(id: $id, severity: $severity) {
+      id
+      severity
+    }
+  }
+`;
+
+export const GENERATE_POSTMORTEM = gql`
+  mutation GeneratePostmortem($incidentId: ID!) {
+    generatePostmortem(incidentId: $incidentId) {
+      incidentId
+      status
+      origin
+      updatedAt
+    }
+  }
+`;
+
+export const UPDATE_POSTMORTEM = gql`
+  mutation UpdatePostmortem($incidentId: ID!, $content: String!) {
+    updatePostmortem(incidentId: $incidentId, content: $content) {
+      incidentId
+      contentMarkdown
+      status
+      origin
+      updatedAt
+    }
+  }
+`;
+
+export const PUBLISH_POSTMORTEM = gql`
+  mutation PublishPostmortem($incidentId: ID!) {
+    publishPostmortem(incidentId: $incidentId) {
+      incidentId
+      status
+      publishedAt
     }
   }
 `;

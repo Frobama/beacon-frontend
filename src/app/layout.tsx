@@ -23,6 +23,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <LiveConnectionIndicator />
             <nav className="nav" aria-label="Navegación principal">
               <Link href="/">Incidentes</Link>
+              <Link href="/postmortems">Postmortems</Link>
               <Link href="/oncall">On-call</Link>
             </nav>
           </header>

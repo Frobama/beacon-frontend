@@ -3,7 +3,9 @@
 import { useMutation, useQuery, useSubscription } from '@apollo/client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { AiAnalysisPanel } from '@/components/ai/AiAnalysisPanel';
 import { SeverityBadge, StatusBadge } from '@/components/Badges';
+import { GeneratePostmortemButton } from '@/components/postmortem/GeneratePostmortemButton';
 import {
   ACKNOWLEDGE_INCIDENT,
   GET_INCIDENT,
@@ -61,6 +63,7 @@ export default function IncidentDetailPage() {
 
   const canAcknowledge = incident.status === 'TRIGGERED';
   const canResolve = incident.status !== 'RESOLVED' && incident.status !== 'POSTMORTEM';
+  const canGeneratePostmortem = incident.status === 'RESOLVED';
 
   return (
     <>
@@ -86,6 +89,20 @@ export default function IncidentDetailPage() {
               >
                 Resolver
               </button>
+            )}
+            {incident.postmortem ? (
+              <Link href={`/postmortems/${incident.id}`}>
+                <button type="button" className="secondary">
+                  {incident.postmortem.status === 'PUBLISHED'
+                    ? 'Ver postmortem'
+                    : 'Editar postmortem'}
+                </button>
+              </Link>
+            ) : (
+              <GeneratePostmortemButton
+                incidentId={incident.id}
+                disabled={!canGeneratePostmortem}
+              />
             )}
           </div>
         </div>
@@ -113,6 +130,8 @@ export default function IncidentDetailPage() {
           <dd>{formatDate(incident.resolvedAt)}</dd>
         </dl>
       </section>
+
+      <AiAnalysisPanel incidentId={incident.id} currentSeverity={incident.severity} />
 
       <section className="card">
         <h2>Alertas asociadas</h2>
