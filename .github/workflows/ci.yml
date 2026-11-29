@@ -2,38 +2,26 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
+    tags: ["v*"]
   pull_request:
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
-  ci:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+  quality:
+    uses: Frobama/beacon-infra/.github/workflows/node-quality.yml@master
+    with:
+      coverage: false
 
-      # Estos pasos se activan solos cuando exista el proyecto (Fase 1).
-      - uses: actions/setup-node@v4
-        if: hashFiles('package.json') != ''
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Instalar dependencias
-        if: hashFiles('package.json') != ''
-        run: npm ci
-
-      - name: Lint
-        if: hashFiles('package.json') != ''
-        run: npm run lint --if-present
-
-      - name: Tests
-        if: hashFiles('package.json') != ''
-        run: npm test --if-present
-
-      - name: Build
-        if: hashFiles('package.json') != ''
-        run: npm run build --if-present
-
-      - name: Build de imagen Docker
-        if: hashFiles('Dockerfile') != ''
-        run: docker build -t beacon-frontend:ci .
+  image:
+    needs: quality
+    uses: Frobama/beacon-infra/.github/workflows/publish-image.yml@master
+    with:
+      image: ghcr.io/frobama/beacon-frontend
+      service: frontend
+      generate-contracts: false
+    secrets:
+      INFRA_DISPATCH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import './globals.css';
 import { Providers } from './providers';
+import { LiveConnectionIndicator } from './live-connection-indicator';
 
 export const metadata: Metadata = {
   title: 'Beacon',
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               Beacon
             </Link>
             <span className="tagline">Gestión de incidentes</span>
+            <LiveConnectionIndicator />
             <nav className="nav" aria-label="Navegación principal">
               <Link href="/">Incidentes</Link>
               <Link href="/oncall">On-call</Link>

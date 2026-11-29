@@ -1,10 +1,24 @@
 'use client';
 
 import { ApolloProvider } from '@apollo/client';
-import { useState, type ReactNode } from 'react';
-import { makeClient } from '@/lib/apollo-client';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { makeClient, type LiveStatus } from '@/lib/apollo-client';
+
+const LiveStatusContext = createContext<LiveStatus>('connecting');
+
+export function useLiveStatus() {
+  return useContext(LiveStatusContext);
+}
 
 export function Providers({ children }: { children: ReactNode }) {
-  const [client] = useState(makeClient);
-  return <ApolloProvider client={client}>{children}</ApolloProvider>;
+  const [liveStatus, setLiveStatus] = useState<LiveStatus>('connecting');
+  const [client] = useState(() => makeClient(setLiveStatus));
+
+  useEffect(() => () => client.stop(), [client]);
+
+  return (
+    <ApolloProvider client={client}>
+      <LiveStatusContext.Provider value={liveStatus}>{children}</LiveStatusContext.Provider>
+    </ApolloProvider>
+  );
 }

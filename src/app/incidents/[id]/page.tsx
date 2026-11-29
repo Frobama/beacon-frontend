@@ -1,24 +1,35 @@
 'use client';
 
-import { useMutation, useQuery } from '@apollo/client';
+import { useMutation, useQuery, useSubscription } from '@apollo/client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { SeverityBadge, StatusBadge } from '@/components/Badges';
 import {
   ACKNOWLEDGE_INCIDENT,
   GET_INCIDENT,
+  INCIDENT_UPDATED,
   RESOLVE_INCIDENT,
   type IncidentDetail,
 } from '@/graphql/operations';
 import { formatDate } from '@/lib/format';
+import { useLiveStatus } from '../../providers';
 
 export default function IncidentDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const liveStatus = useLiveStatus();
 
   const { data, loading, error } = useQuery<{ incident: IncidentDetail | null }>(GET_INCIDENT, {
     variables: { id },
-    pollInterval: 5000,
+    pollInterval: liveStatus === 'live' ? 0 : 60_000,
     errorPolicy: 'all',
+  });
+
+  useSubscription(INCIDENT_UPDATED, {
+    variables: { id },
+    onData: ({ client, data: result }) => {
+      const incident = result.data?.incidentUpdated as IncidentDetail | undefined;
+      if (incident) client.writeQuery({ query: GET_INCIDENT, variables: { id }, data: { incident } });
+    },
   });
 
   const [acknowledge, acknowledgeState] = useMutation(ACKNOWLEDGE_INCIDENT, {

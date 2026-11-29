@@ -155,6 +155,57 @@ export const GET_INCIDENT = gql`
   }
 `;
 
+export const INCIDENT_OPENED = gql`
+  subscription IncidentOpened {
+    incidentOpened {
+      id
+      title
+      service
+      status
+      severity
+      assigneeId
+      createdAt
+    }
+  }
+`;
+
+export const INCIDENT_UPDATED = gql`
+  subscription IncidentUpdated($id: ID) {
+    incidentUpdated(id: $id) {
+      id
+      title
+      service
+      status
+      severity
+      assigneeId
+      alertIds
+      createdAt
+      updatedAt
+      resolvedAt
+      timeline {
+        id
+        kind
+        message
+        actor
+        createdAt
+      }
+      alerts {
+        id
+        source
+        title
+        severity
+        occurrences
+        labels {
+          key
+          value
+        }
+        firstReceivedAt
+        lastReceivedAt
+      }
+    }
+  }
+`;
+
 export const LIST_TEAMS = gql`
   query Teams {
     teams {

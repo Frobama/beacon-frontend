@@ -22,15 +22,15 @@ npm install
 npm run dev
 ```
 
-Necesita el backend GraphQL en `NEXT_PUBLIC_GRAPHQL_URL` (por defecto `http://localhost:3001/graphql`). Copia `.env.example` a `.env.local` para cambiarla.
+Necesita el backend GraphQL en `NEXT_PUBLIC_GRAPHQL_URL` (por defecto local: `http://localhost:3001/graphql`). Copia `.env.example` a `.env.local` para cambiarla. En Kubernetes se usa `/graphql` para compartir el host del Ingress.
 
 ## Pantallas (Fase 1)
 
-- `/`: lista de incidentes con filtros, y formulario para crear uno.
-- `/incidents/[id]`: detalle, timeline y acciones (reconocer y resolver).
+- `/`: lista de incidentes con filtros, formulario de creación y actualización en vivo.
+- `/incidents/[id]`: detalle, timeline, alertas asociadas y acciones (reconocer y resolver), actualizado en vivo.
 
-Mientras no existan subscriptions (Fase 3), las pantallas se actualizan cada 5 segundos.
+Las subscriptions usan WebSocket `graphql-ws`; si se pierde la conexión, Apollo se reconecta con espera creciente y conserva una consulta de respaldo cada 60 segundos hasta recuperar el canal. El estado se muestra en la cabecera. `GET /api/health` responde 200 para los probes del cluster.
 
 ## Estado
 
-Fase 1: lista, detalle y acciones básicas. Pendiente: on-call, postmortems y aprobaciones.
+Fase 3: lista y detalle con subscriptions, reconexión y endpoint de salud. Pendiente: postmortems y aprobaciones.

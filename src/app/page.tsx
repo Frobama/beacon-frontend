@@ -1,12 +1,14 @@
 'use client';
 
-import { useQuery } from '@apollo/client';
+import { useApolloClient, useQuery, useSubscription } from '@apollo/client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { SeverityBadge, SEVERITY_LABEL, STATUS_LABEL, StatusBadge } from '@/components/Badges';
 import { CreateIncidentForm } from '@/components/CreateIncidentForm';
 import {
   LIST_INCIDENTS,
+  INCIDENT_OPENED,
+  INCIDENT_UPDATED,
   SEVERITIES,
   STATUSES,
   type IncidentStatus,
@@ -14,14 +16,50 @@ import {
   type Severity,
 } from '@/graphql/operations';
 import { formatDate } from '@/lib/format';
+import { useLiveStatus } from './providers';
 
 export default function IncidentsPage() {
   const [status, setStatus] = useState<IncidentStatus | ''>('');
   const [severity, setSeverity] = useState<Severity | ''>('');
-
+  const client = useApolloClient();
+  const liveStatus = useLiveStatus();
   const { data, loading, error } = useQuery<{ incidents: IncidentSummary[] }>(LIST_INCIDENTS, {
     variables: { status: status || null, severity: severity || null },
-    pollInterval: 5000, // hasta tener subscriptions (Fase 3)
+    pollInterval: liveStatus === 'live' ? 0 : 60_000,
+  });
+
+  const updateList = useCallback(
+    (incident: IncidentSummary) => {
+      client.cache.updateQuery<{ incidents: IncidentSummary[] }>(
+        {
+          query: LIST_INCIDENTS,
+          variables: { status: status || null, severity: severity || null },
+        },
+        (previous) => {
+          const matches =
+            (!status || incident.status === status) &&
+            (!severity || incident.severity === severity);
+          const incidents = (previous?.incidents ?? []).filter((item) => item.id !== incident.id);
+          if (matches) incidents.unshift(incident);
+          return { incidents };
+        },
+      );
+    },
+    [client, severity, status],
+  );
+
+  useSubscription(INCIDENT_OPENED, {
+    onData: ({ data: result }) => {
+      const incident = result.data?.incidentOpened as IncidentSummary | undefined;
+      if (incident) updateList(incident);
+    },
+  });
+  useSubscription(INCIDENT_UPDATED, {
+    variables: { id: null },
+    onData: ({ data: result }) => {
+      const incident = result.data?.incidentUpdated as IncidentSummary | undefined;
+      if (incident) updateList(incident);
+    },
   });
 
   return (
