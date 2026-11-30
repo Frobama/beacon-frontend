@@ -1,7 +1,9 @@
 import { ApolloClient, HttpLink, InMemoryCache, split } from '@apollo/client';
+import { setContext } from '@apollo/client/link/context';
 import { getMainDefinition } from '@apollo/client/utilities';
 import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
 import { createClient } from 'graphql-ws';
+import { getToken } from './auth';
 
 export type LiveStatus = 'connecting' | 'live' | 'reconnecting';
 
@@ -16,9 +18,18 @@ export function makeClient(onLiveStatus: (status: LiveStatus) => void) {
     uri: process.env.NEXT_PUBLIC_GRAPHQL_URL ?? '/graphql',
   });
 
+  // The bearer token is read per request so logging in/out does not require
+  // rebuilding the client.
+  const authLink = setContext((_operation, { headers }) => {
+    const token = getToken();
+    if (!token) return { headers };
+    return { headers: { ...headers, authorization: `Bearer ${token}` } };
+  });
+  const httpWithAuth = authLink.concat(httpLink);
+
   const link =
     typeof window === 'undefined'
-      ? httpLink
+      ? httpWithAuth
       : split(
           ({ query }) => {
             const definition = getMainDefinition(query);
@@ -30,6 +41,11 @@ export function makeClient(onLiveStatus: (status: LiveStatus) => void) {
           new GraphQLWsLink(
             createClient({
               url: websocketUrl(process.env.NEXT_PUBLIC_GRAPHQL_URL ?? '/graphql'),
+              // Subscriptions authenticate through graphql-ws connectionParams.
+              connectionParams: () => {
+                const token = getToken();
+                return token ? { authorization: `Bearer ${token}` } : {};
+              },
               retryAttempts: Infinity,
               retryWait: async (retries) => {
                 await new Promise((resolve) =>
@@ -43,7 +59,7 @@ export function makeClient(onLiveStatus: (status: LiveStatus) => void) {
               },
             }),
           ),
-          httpLink,
+          httpWithAuth,
         );
 
   return new ApolloClient({

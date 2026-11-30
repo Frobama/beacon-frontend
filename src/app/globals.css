@@ -2070,6 +2070,289 @@ tr.current:hover {
 }
 
 /* ==========================================================================
+   Cluster diagnosis (Phase 5A)
+   ========================================================================== */
+
+.diagnosis-loading {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.skeleton-line {
+  height: 13px;
+  width: 100%;
+}
+
+.skeleton-line.short {
+  width: 55%;
+}
+
+.diagnosis-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.diagnosis-meta .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.diagnosis-meta .chip svg {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.diagnosis-timestamp {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.diagnosis-findings {
+  display: grid;
+  gap: 10px;
+}
+
+.diagnosis-finding {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.diagnosis-finding-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.diagnosis-finding-title {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.diagnosis-confidence {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.diagnosis-cause {
+  margin-top: 7px;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.diagnosis-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.diagnosis-refs .chip {
+  margin: 0;
+}
+
+.diagnosis-recommendations-note {
+  margin-bottom: 10px;
+}
+
+.diagnosis-recommendations {
+  display: grid;
+  gap: 10px;
+}
+
+.diagnosis-recommendation {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.diagnosis-recommendation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.diagnosis-runbook {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.diagnosis-recommendation-reason {
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.risk-low {
+  color: #5be0b8;
+  background: rgba(45, 212, 167, 0.13);
+  border-color: rgba(45, 212, 167, 0.3);
+}
+
+.risk-medium {
+  color: #f6cf6b;
+  background: rgba(245, 181, 68, 0.13);
+  border-color: rgba(245, 181, 68, 0.3);
+}
+
+.risk-high {
+  color: #ff8a8f;
+  background: rgba(242, 88, 95, 0.13);
+  border-color: rgba(242, 88, 95, 0.3);
+}
+
+.diagnosis-evidence {
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+}
+
+.diagnosis-evidence-summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 550;
+  list-style: none;
+}
+
+.diagnosis-evidence-summary::-webkit-details-marker {
+  display: none;
+}
+
+.diagnosis-evidence-summary > svg {
+  color: var(--warning);
+  font-size: 16px;
+}
+
+.diagnosis-evidence-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.diagnosis-evidence[open] .diagnosis-evidence-hint .ai-chevron {
+  transform: rotate(180deg);
+}
+
+.diagnosis-evidence-body {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.diagnosis-deployment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.diagnosis-deployment strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.cell-mono {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.cell-warn {
+  color: var(--warning);
+  font-variant-numeric: tabular-nums;
+}
+
+.diagnosis-logs {
+  display: grid;
+  gap: 8px;
+}
+
+.diagnosis-log {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.diagnosis-log > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  list-style: none;
+}
+
+.diagnosis-log > summary::-webkit-details-marker {
+  display: none;
+}
+
+.diagnosis-log[open] > summary .ai-chevron {
+  transform: rotate(180deg);
+}
+
+.diagnosis-log-body {
+  padding: 0 14px 14px;
+}
+
+.diagnosis-log-label {
+  display: block;
+  margin: 10px 0 6px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.diagnosis-log-pre {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ==========================================================================
    Misc
    ========================================================================== */
 
@@ -2147,5 +2430,411 @@ tr.current:hover {
 
   .connection-status {
     padding: 7px;
+  }
+}
+
+/* ==========================================================================
+   Fase 5B: autenticación, runbooks y aprobaciones
+   ========================================================================== */
+
+/* Auth / login */
+.auth-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 40px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  display: grid;
+  gap: 18px;
+}
+
+.auth-head {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.auth-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 20px;
+  color: #fff;
+  background: linear-gradient(145deg, #6b8bff, #4a63e8);
+  box-shadow: 0 6px 18px rgba(91, 124, 250, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.auth-title {
+  font-size: 1.25rem;
+}
+
+.auth-subtitle {
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+}
+
+.auth-form {
+  display: grid;
+  gap: 14px;
+}
+
+.auth-submit {
+  width: 100%;
+  height: 40px;
+}
+
+.auth-loading {
+  text-align: center;
+}
+
+/* Topbar user area */
+.topbar-demo {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar-user-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+}
+
+.topbar-user-name {
+  font-size: 0.82rem;
+  font-weight: 550;
+  color: var(--text);
+}
+
+.role-chips {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.role-chip {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-soft);
+  color: var(--text-secondary);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Runbooks: request form */
+.runbook-count {
+  font-size: 0.78rem;
+}
+
+.runbook-request {
+  margin-top: 6px;
+}
+
+.runbook-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  align-items: end;
+  margin-top: 16px;
+}
+
+.runbook-form-grid .field-action {
+  display: flex;
+  align-items: flex-end;
+}
+
+.runbook-form-grid .field-action .btn {
+  width: 100%;
+  height: 38px;
+}
+
+.select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.req-mark {
+  color: var(--danger);
+}
+
+.field-hint {
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.field-error {
+  color: #ff8a8f;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.runbook-preview {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+}
+
+.kubectl-snippet {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+}
+
+/* Runbooks: executions list */
+.runbook-executions {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.runbook-exec {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.runbook-exec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.runbook-exec-time {
+  margin-left: auto;
+  font-size: 0.76rem;
+}
+
+.runbook-exec-meta {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.runbook-exec-params {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.runbook-exec-reason {
+  color: #ffb072;
+  font-size: 0.82rem;
+}
+
+.runbook-exec-summary {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+/* Execution status badges */
+.exec-pending_approval {
+  color: #f6cf6b;
+  background: rgba(245, 181, 68, 0.13);
+  border-color: rgba(245, 181, 68, 0.3);
+}
+.exec-approved,
+.exec-running {
+  color: #8ab0ff;
+  background: rgba(91, 124, 250, 0.13);
+  border-color: rgba(91, 124, 250, 0.3);
+}
+.exec-succeeded {
+  color: #5be0b8;
+  background: rgba(45, 212, 167, 0.13);
+  border-color: rgba(45, 212, 167, 0.3);
+}
+.exec-failed,
+.exec-rejected {
+  color: #ff8a8f;
+  background: rgba(242, 88, 95, 0.13);
+  border-color: rgba(242, 88, 95, 0.3);
+}
+.exec-expired {
+  color: var(--muted);
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+}
+
+/* Execution result */
+.result-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+}
+
+.result-stat {
+  display: grid;
+  gap: 2px;
+}
+
+.result-label {
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.result-value {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.result-pass {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.result-fail {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.result-summary {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.result-details {
+  font-size: 0.75rem;
+}
+
+/* Approvals */
+.approval-list {
+  display: grid;
+  gap: 14px;
+}
+
+.approval-card {
+  display: grid;
+  gap: 12px;
+}
+
+.approval-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.approval-head-main {
+  min-width: 0;
+}
+
+.approval-runbook {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.approval-desc {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+}
+
+.approval-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.approval-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.approval-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.approval-meta-item svg {
+  font-size: 14px;
+}
+
+.approval-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+}
+
+.approval-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.approval-blocked {
+  font-size: 0.78rem;
+}
+
+.diagnosis-recommendation-actions {
+  margin-top: 10px;
+}
+
+.textarea-sm {
+  min-height: 96px;
+}
+
+@media (max-width: 560px) {
+  .topbar-user-info {
+    display: none;
+  }
+
+  .approval-actions .btn {
+    flex: 1;
   }
 }

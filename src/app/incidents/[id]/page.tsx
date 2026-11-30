@@ -3,9 +3,10 @@
 import { useApolloClient, useMutation, useQuery, useSubscription } from '@apollo/client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AiAnalysisPanel } from '@/components/ai/AiAnalysisPanel';
 import { SeverityBadge, StatusBadge } from '@/components/Badges';
+import { DiagnosisPanel } from '@/components/diagnosis/DiagnosisPanel';
 import {
   ArrowLeft,
   Bolt,
@@ -17,6 +18,7 @@ import {
   Server,
 } from '@/components/icons';
 import { GeneratePostmortemButton } from '@/components/postmortem/GeneratePostmortemButton';
+import { RunbooksPanel, type RunbookPrefill } from '@/components/runbooks/RunbooksPanel';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -26,6 +28,7 @@ import {
   GET_INCIDENT,
   INCIDENT_UPDATED,
   RESOLVE_INCIDENT,
+  type DiagnosisRecommendation,
   type IncidentDetail,
 } from '@/graphql/operations';
 import { formatDate } from '@/lib/format';
@@ -38,6 +41,8 @@ export default function IncidentDetailPage() {
   const client = useApolloClient();
   const { toast } = useToast();
   const [resolveOpen, setResolveOpen] = useState(false);
+  const [runbookPrefill, setRunbookPrefill] = useState<RunbookPrefill | null>(null);
+  const prefillCounter = useRef(0);
 
   const { data, loading, error } = useQuery<{ incident: IncidentDetail | null }>(GET_INCIDENT, {
     variables: { id },
@@ -75,6 +80,15 @@ export default function IncidentDetailPage() {
 
   const incident = data?.incident;
   const actionError = acknowledgeState.error ?? resolveState.error ?? escalateState.error;
+
+  function prefillRunbook(recommendation: DiagnosisRecommendation) {
+    prefillCounter.current += 1;
+    setRunbookPrefill({
+      runbookId: recommendation.runbookId,
+      params: recommendation.params,
+      nonce: prefillCounter.current,
+    });
+  }
 
   async function handleAcknowledge() {
     try {
@@ -254,6 +268,17 @@ export default function IncidentDetailPage() {
       </section>
 
       <AiAnalysisPanel incidentId={incident.id} currentSeverity={incident.severity} />
+
+      <DiagnosisPanel
+        incidentId={incident.id}
+        onRequestRecommendation={prefillRunbook}
+      />
+
+      <RunbooksPanel
+        key={runbookPrefill ? `runbooks-${runbookPrefill.nonce}` : 'runbooks'}
+        incidentId={incident.id}
+        prefill={runbookPrefill}
+      />
 
       <section className="card">
         <div className="card-head">
