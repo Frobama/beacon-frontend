@@ -3,6 +3,9 @@
 import { useMutation, useQuery } from '@apollo/client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
+import { AlertTriangle, ArrowLeft, Check, FileText } from '@/components/icons';
+import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/ToastProvider';
 import {
   GET_POSTMORTEM,
   PUBLISH_POSTMORTEM,
@@ -17,6 +20,7 @@ interface Props {
 
 export function PostmortemEditor({ incidentId }: Props) {
   const router = useRouter();
+  const { toast } = useToast();
 
   const { data, loading, error } = useQuery<{ postmortem: PostmortemDetail | null }>(
     GET_POSTMORTEM,
@@ -30,7 +34,7 @@ export function PostmortemEditor({ incidentId }: Props) {
   const content = draftContent ?? postmortem?.contentMarkdown ?? '';
 
   const [preview, setPreview] = useState(false);
-  const [confirmPublish, setConfirmPublish] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
   const autoSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -51,7 +55,15 @@ export function PostmortemEditor({ incidentId }: Props) {
       variables: { incidentId },
       refetchQueries: [{ query: GET_POSTMORTEM, variables: { incidentId } }],
       onCompleted: () => {
-        setConfirmPublish(false);
+        setPublishOpen(false);
+        toast({ variant: 'success', title: 'Postmortem publicado' });
+      },
+      onError: (err) => {
+        toast({
+          variant: 'error',
+          title: 'No se pudo publicar',
+          description: err.message,
+        });
       },
     },
   );
@@ -68,9 +80,18 @@ export function PostmortemEditor({ incidentId }: Props) {
     [isPublished, incidentId, save],
   );
 
-  const handleSaveNow = () => {
+  const handleSaveNow = async () => {
     if (autoSaveRef.current) clearTimeout(autoSaveRef.current);
-    save({ variables: { incidentId, content } }).catch(() => undefined);
+    try {
+      await save({ variables: { incidentId, content } });
+      toast({ variant: 'success', title: 'Cambios guardados' });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'No se pudo guardar',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    }
   };
 
   if (loading && !data) return <p className="muted">Cargando postmortem…</p>;
@@ -79,113 +100,85 @@ export function PostmortemEditor({ incidentId }: Props) {
     return (
       <section className="card">
         <p>No existe un postmortem para este incidente.</p>
-        <button className="secondary" onClick={() => router.back()}>
-          ← Volver
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => router.back()}>
+          <ArrowLeft /> Volver
         </button>
       </section>
     );
   }
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
-      {/* Etiqueta visible: borrador automático */}
+    <div className="stack">
       {postmortem.origin === 'MCP' && postmortem.status === 'DRAFT' && (
-        <div
-          role="status"
-          style={{
-            padding: '10px 16px',
-            borderRadius: 8,
-            background: '#fef7c3',
-            color: '#854a0e',
-            border: '1px solid #fde272',
-            fontWeight: 500,
-            fontSize: '0.9rem',
-          }}
-        >
-          ⚠️ Este borrador fue generado automáticamente. Revísalo y edítalo antes de publicar.
+        <div className="draft-banner" role="status">
+          <AlertTriangle />
+          <span>
+            Este borrador fue generado automáticamente. Revísalo y edítalo antes de publicar.
+          </span>
         </div>
       )}
 
-      {/* Meta */}
       <section className="card">
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
+        <div className="postmortem-meta">
+          <div className="postmortem-meta-left">
             <span
               className={`badge ${
                 postmortem.status === 'PUBLISHED' ? 'status-resolved' : 'status-mitigating'
               }`}
-              style={{ marginRight: 8 }}
             >
+              <span className="badge-dot" aria-hidden="true" />
               {postmortem.status === 'PUBLISHED' ? 'Publicado' : 'Borrador'}
             </span>
             <span className="badge">
+              <span className="badge-dot" aria-hidden="true" />
               {postmortem.origin === 'MCP' ? 'Automático (MCP)' : 'Escrito por humano'}
             </span>
           </div>
-          <span className="muted" style={{ fontSize: '0.85rem' }}>
+          <span className="postmortem-meta-time">
             Actualizado: {formatDate(postmortem.updatedAt)}
             {postmortem.updatedBy && ` por ${postmortem.updatedBy}`}
           </span>
         </div>
       </section>
 
-      {/* Editor / Vista previa */}
       <section className="card">
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            marginBottom: 12,
-            alignItems: 'center',
-            flexWrap: 'wrap',
-          }}
-        >
-          <button
-            type="button"
-            className={!preview ? undefined : 'secondary'}
-            onClick={() => setPreview(false)}
-            style={{ padding: '4px 12px', fontSize: '0.85rem' }}
-          >
-            Editar
-          </button>
-          <button
-            type="button"
-            className={preview ? undefined : 'secondary'}
-            onClick={() => setPreview(true)}
-            style={{ padding: '4px 12px', fontSize: '0.85rem' }}
-          >
-            Vista previa
-          </button>
+        <div className="editor-toolbar">
+          <div className="segmented" role="tablist" aria-label="Modo de edición">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!preview}
+              className={`segmented-btn${!preview ? ' active' : ''}`}
+              onClick={() => setPreview(false)}
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={preview}
+              className={`segmented-btn${preview ? ' active' : ''}`}
+              onClick={() => setPreview(true)}
+            >
+              Vista previa
+            </button>
+          </div>
+
           {!isPublished && (
-            <>
+            <div className="editor-toolbar-right">
+              {lastSaved && (
+                <span className="save-note">Guardado {formatDate(lastSaved.toISOString())}</span>
+              )}
+              {saveError && <span className="error">Error al guardar: {saveError}</span>}
               <button
                 type="button"
-                className="secondary"
+                className="btn btn-secondary btn-sm"
                 onClick={handleSaveNow}
                 disabled={saving}
-                style={{ padding: '4px 12px', fontSize: '0.85rem', marginLeft: 'auto' }}
               >
-                {saving ? 'Guardando…' : 'Guardar'}
+                <Check /> {saving ? 'Guardando…' : 'Guardar'}
               </button>
-              {lastSaved && (
-                <span className="muted" style={{ fontSize: '0.78rem' }}>
-                  Guardado {formatDate(lastSaved.toISOString())}
-                </span>
-              )}
-              {saveError && (
-                <span className="error" style={{ fontSize: '0.78rem' }}>
-                  Error al guardar: {saveError}
-                </span>
-              )}
-            </>
+            </div>
           )}
         </div>
 
@@ -193,66 +186,75 @@ export function PostmortemEditor({ incidentId }: Props) {
           <MarkdownPreview content={content} />
         ) : (
           <textarea
+            className="textarea"
             value={content}
-            onChange={(e) => handleChange(e.target.value)}
+            onChange={(event) => handleChange(event.target.value)}
             disabled={isPublished}
-            style={{
-              width: '100%',
-              minHeight: 480,
-              fontFamily: 'monospace',
-              fontSize: '0.88rem',
-              padding: 12,
-              borderRadius: 8,
-              border: '1px solid var(--border)',
-              background: isPublished ? 'var(--bg)' : 'var(--surface)',
-              color: 'var(--text)',
-              resize: 'vertical',
-            }}
+            aria-label="Contenido del postmortem"
           />
         )}
       </section>
 
-      {/* Publicar */}
       {!isPublished && (
         <section className="card">
-          {!confirmPublish ? (
-            <button type="button" onClick={() => setConfirmPublish(true)}>
-              Publicar postmortem
-            </button>
-          ) : (
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 500 }}>
-                ¿Confirmar publicación? El incidente pasará a estado POSTMORTEM.
-              </span>
-              <button
-                type="button"
-                onClick={() => publish().catch(() => undefined)}
-                disabled={publishing}
-              >
-                {publishing ? 'Publicando…' : 'Sí, publicar'}
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setConfirmPublish(false)}
-              >
-                Cancelar
-              </button>
+          <div className="publish-panel">
+            <div>
+              <h2 className="card-title">Publicar postmortem</h2>
+              <p className="publish-note">
+                Al publicar, el incidente pasará a estado POSTMORTEM y el documento quedará
+                bloqueado.
+              </p>
             </div>
-          )}
-          {publishError && (
-            <p className="error" style={{ marginTop: 8 }}>
-              {publishError.message}
-            </p>
-          )}
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setPublishOpen(true)}
+            >
+              <FileText /> Publicar postmortem
+            </button>
+          </div>
+          {publishError && <p className="error inline-error">{publishError.message}</p>}
         </section>
       )}
 
       {isPublished && postmortem.publishedAt && (
-        <p className="muted" style={{ fontSize: '0.85rem' }}>
-          Publicado el {formatDate(postmortem.publishedAt)}.
-        </p>
+        <p className="hint">Publicado el {formatDate(postmortem.publishedAt)}.</p>
       )}
+
+      <Modal
+        open={publishOpen}
+        onClose={() => setPublishOpen(false)}
+        title="Publicar postmortem"
+        description="¿Confirmar la publicación? El incidente pasará a estado POSTMORTEM y el documento quedará bloqueado para edición."
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setPublishOpen(false)}
+              disabled={publishing}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => publish().catch(() => undefined)}
+              disabled={publishing}
+            >
+              {publishing ? (
+                <>
+                  <span className="spinner" /> Publicando…
+                </>
+              ) : (
+                <>
+                  <Check /> Sí, publicar
+                </>
+              )}
+            </button>
+          </>
+        }
+      />
     </div>
   );
 }
@@ -260,80 +262,67 @@ export function PostmortemEditor({ incidentId }: Props) {
 function MarkdownPreview({ content }: { content: string }) {
   const lines = content.split('\n');
   return (
-    <div
-      style={{
-        minHeight: 480,
-        padding: 16,
-        borderRadius: 8,
-        border: '1px solid var(--border)',
-        background: 'var(--bg)',
-        lineHeight: 1.65,
-        fontSize: '0.92rem',
-      }}
-    >
+    <div className="markdown">
       {lines.map((line, idx) => {
         if (line.startsWith('# ')) {
           return (
-            <h1 key={idx} style={{ fontSize: '1.35rem', margin: '0.6em 0 0.3em' }}>
+            <h1 key={idx} className="md-h1">
               {line.slice(2)}
             </h1>
           );
         }
         if (line.startsWith('## ')) {
           return (
-            <h2 key={idx} style={{ fontSize: '1.1rem', margin: '1em 0 0.35em' }}>
+            <h2 key={idx} className="md-h2">
               {line.slice(3)}
             </h2>
           );
         }
         if (line.startsWith('### ')) {
           return (
-            <h3 key={idx} style={{ fontSize: '0.98rem', margin: '0.8em 0 0.25em' }}>
+            <h3 key={idx} className="md-h3">
               {line.slice(4)}
             </h3>
           );
         }
         if (line.startsWith('> ')) {
           return (
-            <blockquote
-              key={idx}
-              style={{
-                margin: '0.4em 0',
-                padding: '6px 12px',
-                borderLeft: '3px solid var(--primary)',
-                color: 'var(--muted)',
-              }}
-            >
+            <blockquote key={idx} className="md-quote">
               {line.slice(2)}
             </blockquote>
           );
         }
         if (line.startsWith('- [ ] ')) {
           return (
-            <div key={idx} style={{ marginLeft: 8 }}>
-              ☐ {line.slice(6)}
+            <div key={idx} className="md-task">
+              <span className="md-check" aria-hidden="true" />
+              {line.slice(6)}
             </div>
           );
         }
         if (line.startsWith('- [x] ') || line.startsWith('- [X] ')) {
           return (
-            <div key={idx} style={{ marginLeft: 8 }}>
-              ☑ {line.slice(6)}
+            <div key={idx} className="md-task">
+              <span className="md-check checked" aria-hidden="true">
+                <Check />
+              </span>
+              {line.slice(6)}
             </div>
           );
         }
         if (line.startsWith('- ')) {
           return (
-            <div key={idx} style={{ marginLeft: 12 }}>
-              • {line.slice(2)}
+            <div key={idx} className="md-li">
+              <span className="md-bullet" aria-hidden="true" />
+              {line.slice(2)}
             </div>
           );
         }
         if (line.trim() === '') {
-          return <div key={idx} style={{ height: 8 }} />;
+          return <div key={idx} className="md-spacer" />;
         }
         return (
-          <p key={idx} style={{ margin: '0.2em 0' }}>
+          <p key={idx} className="md-p">
             {line}
           </p>
         );

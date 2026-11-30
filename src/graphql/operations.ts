@@ -27,6 +27,7 @@ export interface IncidentSummary {
   severity: Severity;
   assigneeId: string | null;
   createdAt: string;
+  resolvedAt?: string | null;
 }
 
 export interface TimelineEvent {
@@ -164,6 +165,7 @@ export const LIST_INCIDENTS = gql`
       severity
       assigneeId
       createdAt
+      resolvedAt
     }
   }
 `;
@@ -280,6 +282,7 @@ export const INCIDENT_OPENED = gql`
       severity
       assigneeId
       createdAt
+      resolvedAt
     }
   }
 `;
@@ -388,6 +391,15 @@ export const RESOLVE_INCIDENT = gql`
   mutation ResolveIncident($id: ID!) {
     resolveIncident(id: $id) {
       id
+    }
+  }
+`;
+
+export const ESCALATE_INCIDENT = gql`
+  mutation EscalateIncident($id: ID!) {
+    escalateIncident(id: $id) {
+      id
+      status
     }
   }
 `;

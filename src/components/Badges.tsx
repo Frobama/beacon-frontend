@@ -17,13 +17,17 @@ const SEVERITY_LABEL: Record<Severity, string> = {
 
 export function StatusBadge({ status }: { status: IncidentStatus }) {
   return (
-    <span className={`badge status-${status.toLowerCase()}`}>{STATUS_LABEL[status]}</span>
+    <span className={`badge status-${status.toLowerCase()}`}>
+      <span className="badge-dot" aria-hidden="true" />
+      {STATUS_LABEL[status]}
+    </span>
   );
 }
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
   return (
     <span className={`badge severity-${severity.toLowerCase()}`}>
+      <span className="badge-dot" aria-hidden="true" />
       {SEVERITY_LABEL[severity]}
     </span>
   );

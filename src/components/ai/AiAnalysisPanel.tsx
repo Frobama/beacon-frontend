@@ -4,6 +4,8 @@ import { useLazyQuery, useMutation } from '@apollo/client';
 import Link from 'next/link';
 import { useState } from 'react';
 import { SeverityBadge } from '@/components/Badges';
+import { ChevronDown, Sparkles } from '@/components/icons';
+import { useToast } from '@/components/ui/ToastProvider';
 import {
   APPLY_SUGGESTED_SEVERITY,
   GET_INCIDENT_AI_ANALYSIS,
@@ -12,16 +14,16 @@ import {
 } from '@/graphql/operations';
 import { formatDate } from '@/lib/format';
 
-function confidenceLabel(c: number): string {
-  if (c >= 0.85) return 'Alta';
-  if (c >= 0.65) return 'Media';
+function confidenceLabel(value: number): string {
+  if (value >= 0.85) return 'Alta';
+  if (value >= 0.65) return 'Media';
   return 'Baja';
 }
 
-function confidenceColor(c: number): string {
-  if (c >= 0.85) return '#067647';
-  if (c >= 0.65) return '#854a0e';
-  return '#b42318';
+function confidenceClass(value: number): string {
+  if (value >= 0.85) return 'confidence-high';
+  if (value >= 0.65) return 'confidence-medium';
+  return 'confidence-low';
 }
 
 interface Props {
@@ -32,6 +34,7 @@ interface Props {
 export function AiAnalysisPanel({ incidentId, currentSeverity }: Props) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const { toast } = useToast();
 
   const [fetchAnalysis, { data, loading, error }] = useLazyQuery<{
     incident: { id: string; aiAnalysis: AiAnalysis | null } | null;
@@ -49,125 +52,91 @@ export function AiAnalysisPanel({ incidentId, currentSeverity }: Props) {
       fetchAnalysis();
       setLoaded(true);
     }
-    setOpen((v) => !v);
+    setOpen((value) => !value);
+  }
+
+  async function handleApply(severity: Severity) {
+    try {
+      await applySeverity({ variables: { id: incidentId, severity } });
+      toast({ variant: 'success', title: 'Severidad actualizada' });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'No se pudo aplicar la severidad',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    }
   }
 
   const analysis = data?.incident?.aiAnalysis ?? null;
 
   return (
     <section className="card">
-      <div className="toolbar" style={{ cursor: 'pointer' }} onClick={toggle}>
-        <h2 style={{ margin: 0 }}>
-          Análisis{' '}
-          <span style={{ fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 400 }}>
-            {open ? '▲ ocultar' : '▼ mostrar'}
+      <button type="button" className="ai-toggle" onClick={toggle} aria-expanded={open}>
+        <span className="ai-title">
+          <Sparkles /> Análisis IA
+        </span>
+        <span className="ai-toggle-hint">
+          {open ? 'Ocultar' : 'Mostrar'}
+          <span className={`ai-chevron${open ? ' open' : ''}`}>
+            <ChevronDown />
           </span>
-        </h2>
-      </div>
+        </span>
+      </button>
 
       {open && (
-        <div style={{ marginTop: 12 }}>
+        <div className="ai-body">
           {loading && <p className="muted">Analizando… esto puede tardar unos segundos.</p>}
-          {error && (
-            <p className="muted">
-              Análisis no disponible (el servicio MCP no responde).
-            </p>
-          )}
+          {error && <p className="muted">Análisis no disponible (el servicio MCP no responde).</p>}
           {!loading && !error && analysis === null && (
             <p className="muted">Análisis no disponible en este momento.</p>
           )}
+
           {analysis && (
-            <div style={{ display: 'grid', gap: 16 }}>
-              {/* Resumen */}
+            <>
               <div>
-                <h3 style={{ margin: '0 0 6px', fontSize: '0.95rem' }}>Resumen</h3>
-                <p style={{ margin: 0, fontSize: '0.9rem' }}>{analysis.summary}</p>
+                <h3 className="ai-section-title">Resumen</h3>
+                <p className="ai-summary">{analysis.summary}</p>
               </div>
 
-              {/* Severidad sugerida */}
               <div>
-                <h3 style={{ margin: '0 0 8px', fontSize: '0.95rem' }}>Severidad sugerida</h3>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <h3 className="ai-section-title">Severidad sugerida</h3>
+                <div className="ai-suggestion">
+                  <SeverityBadge severity={analysis.severitySuggestion.severity} />
                   <span
-                    style={{
-                      display: 'inline-block',
-                      padding: '2px 10px',
-                      borderRadius: 999,
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      border: '2px dashed currentColor',
-                      color:
-                        analysis.severitySuggestion.severity === 'CRITICAL'
-                          ? '#b42318'
-                          : analysis.severitySuggestion.severity === 'HIGH'
-                            ? '#b54708'
-                            : analysis.severitySuggestion.severity === 'MEDIUM'
-                              ? '#854a0e'
-                              : '#067647',
-                    }}
+                    className={`ai-confidence ${confidenceClass(
+                      analysis.severitySuggestion.confidence,
+                    )}`}
                   >
-                    {analysis.severitySuggestion.severity} (sugerida)
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '0.8rem',
-                      color: confidenceColor(analysis.severitySuggestion.confidence),
-                    }}
-                  >
-                    Confianza: {confidenceLabel(analysis.severitySuggestion.confidence)} (
+                    Confianza {confidenceLabel(analysis.severitySuggestion.confidence)} (
                     {Math.round(analysis.severitySuggestion.confidence * 100)}%)
                   </span>
                   {analysis.severitySuggestion.severity !== currentSeverity && (
                     <button
                       type="button"
-                      className="secondary"
-                      style={{ padding: '2px 10px', fontSize: '0.8rem' }}
+                      className="btn btn-secondary btn-sm"
                       disabled={applyState.loading}
-                      onClick={() =>
-                        applySeverity({
-                          variables: {
-                            id: incidentId,
-                            severity: analysis.severitySuggestion.severity,
-                          },
-                        }).catch(() => undefined)
-                      }
+                      onClick={() => handleApply(analysis.severitySuggestion.severity)}
                     >
                       {applyState.loading ? 'Aplicando…' : 'Aplicar severidad sugerida'}
                     </button>
                   )}
                 </div>
-                <p
-                  style={{
-                    margin: '6px 0 0',
-                    fontSize: '0.88rem',
-                    color: 'var(--muted)',
-                  }}
-                >
+                <p className="ai-suggestion-note">
                   {analysis.severitySuggestion.justification}
                 </p>
               </div>
 
-              {/* Grupos de alertas */}
               {analysis.alertGroups.length > 0 && (
                 <div>
-                  <h3 style={{ margin: '0 0 8px', fontSize: '0.95rem' }}>
-                    Correlación de alertas
-                  </h3>
-                  <div style={{ display: 'grid', gap: 8 }}>
-                    {analysis.alertGroups.map((g) => (
-                      <div
-                        key={g.key}
-                        style={{
-                          padding: '8px 12px',
-                          borderRadius: 8,
-                          background: 'var(--bg)',
-                          border: '1px solid var(--border)',
-                          fontSize: '0.88rem',
-                        }}
-                      >
-                        <strong>{g.service ?? g.key}</strong> — {g.reason}
-                        <span className="muted" style={{ marginLeft: 8 }}>
-                          ({g.alertIds.length} alerta{g.alertIds.length !== 1 ? 's' : ''})
+                  <h3 className="ai-section-title">Correlación de alertas</h3>
+                  <div className="ai-groups">
+                    {analysis.alertGroups.map((group) => (
+                      <div key={group.key} className="ai-group">
+                        <strong>{group.service ?? group.key}</strong> — {group.reason}
+                        <span className="ai-group-count">
+                          ({group.alertIds.length} alerta
+                          {group.alertIds.length !== 1 ? 's' : ''})
                         </span>
                       </div>
                     ))}
@@ -175,12 +144,9 @@ export function AiAnalysisPanel({ incidentId, currentSeverity }: Props) {
                 </div>
               )}
 
-              {/* Incidentes similares */}
               {analysis.similarIncidents.length > 0 && (
                 <div>
-                  <h3 style={{ margin: '0 0 8px', fontSize: '0.95rem' }}>
-                    Incidentes similares
-                  </h3>
+                  <h3 className="ai-section-title">Incidentes similares</h3>
                   <div className="table-wrap">
                     <table>
                       <thead>
@@ -194,19 +160,26 @@ export function AiAnalysisPanel({ incidentId, currentSeverity }: Props) {
                         </tr>
                       </thead>
                       <tbody>
-                        {analysis.similarIncidents.map((s) => (
-                          <tr key={s.incidentId}>
+                        {analysis.similarIncidents.map((similar) => (
+                          <tr key={similar.incidentId}>
                             <td>
-                              <Link href={`/incidents/${s.incidentId}`}>{s.title}</Link>
+                              <Link
+                                href={`/incidents/${similar.incidentId}`}
+                                className="cell-link"
+                              >
+                                {similar.title}
+                              </Link>
                             </td>
-                            <td>{s.service}</td>
+                            <td className="cell-muted">{similar.service}</td>
                             <td>
-                              <SeverityBadge severity={s.severity} />
+                              <SeverityBadge severity={similar.severity} />
                             </td>
-                            <td>{Math.round(s.similarity * 100)}%</td>
-                            <td>{formatDate(s.resolvedAt)}</td>
-                            <td style={{ whiteSpace: 'normal', maxWidth: 220 }}>
-                              {s.resolutionSummary ?? '-'}
+                            <td className="cell-muted">
+                              {Math.round(similar.similarity * 100)}%
+                            </td>
+                            <td className="cell-muted">{formatDate(similar.resolvedAt)}</td>
+                            <td style={{ whiteSpace: 'normal', maxWidth: 240 }}>
+                              {similar.resolutionSummary ?? '-'}
                             </td>
                           </tr>
                         ))}
@@ -217,11 +190,9 @@ export function AiAnalysisPanel({ incidentId, currentSeverity }: Props) {
               )}
 
               {analysis.similarIncidents.length === 0 && (
-                <p className="muted" style={{ fontSize: '0.88rem' }}>
-                  No se encontraron incidentes similares anteriores.
-                </p>
+                <p className="hint">No se encontraron incidentes similares anteriores.</p>
               )}
-            </div>
+            </>
           )}
         </div>
       )}

@@ -1,24 +1,43 @@
 'use client';
 
-import { useMutation, useQuery, useSubscription } from '@apollo/client';
+import { useApolloClient, useMutation, useQuery, useSubscription } from '@apollo/client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useState } from 'react';
 import { AiAnalysisPanel } from '@/components/ai/AiAnalysisPanel';
 import { SeverityBadge, StatusBadge } from '@/components/Badges';
+import {
+  ArrowLeft,
+  Bolt,
+  Check,
+  CheckCircle,
+  Clock,
+  FileText,
+  Inbox,
+  Server,
+} from '@/components/icons';
 import { GeneratePostmortemButton } from '@/components/postmortem/GeneratePostmortemButton';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/ToastProvider';
 import {
   ACKNOWLEDGE_INCIDENT,
+  ESCALATE_INCIDENT,
   GET_INCIDENT,
   INCIDENT_UPDATED,
   RESOLVE_INCIDENT,
   type IncidentDetail,
 } from '@/graphql/operations';
 import { formatDate } from '@/lib/format';
+import { initials } from '@/lib/names';
 import { useLiveStatus } from '../../providers';
 
 export default function IncidentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const liveStatus = useLiveStatus();
+  const client = useApolloClient();
+  const { toast } = useToast();
+  const [resolveOpen, setResolveOpen] = useState(false);
 
   const { data, loading, error } = useQuery<{ incident: IncidentDetail | null }>(GET_INCIDENT, {
     variables: { id },
@@ -42,9 +61,64 @@ export default function IncidentDetailPage() {
     variables: { id },
     refetchQueries: ['Incident'],
   });
+  const [escalate, escalateState] = useMutation(ESCALATE_INCIDENT, {
+    variables: { id },
+    refetchQueries: ['Incident'],
+    onCompleted: () => {
+      // El timeline lo escribe el servicio de incidentes al consumir los eventos de NATS,
+      // que llegan un instante después de la mutación: refrescamos de nuevo con un pequeño retardo.
+      setTimeout(() => {
+        void client.refetchQueries({ include: ['Incident'] });
+      }, 800);
+    },
+  });
 
   const incident = data?.incident;
-  const actionError = acknowledgeState.error ?? resolveState.error;
+  const actionError = acknowledgeState.error ?? resolveState.error ?? escalateState.error;
+
+  async function handleAcknowledge() {
+    try {
+      await acknowledge();
+      toast({ variant: 'success', title: 'Incidente reconocido' });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'No se pudo reconocer',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    }
+  }
+
+  async function handleResolve() {
+    try {
+      await resolve();
+      setResolveOpen(false);
+      toast({ variant: 'success', title: 'Incidente resuelto' });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'No se pudo resolver',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    }
+  }
+
+  async function handleEscalate() {
+    try {
+      await escalate();
+      toast({
+        variant: 'success',
+        title: 'Incidente escalado',
+        description: 'Se notificó al siguiente nivel de la política.',
+      });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'No se pudo escalar',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    }
+  }
 
   if (loading && !data) {
     return <p className="muted">Cargando…</p>;
@@ -55,8 +129,16 @@ export default function IncidentDetailPage() {
     }
     return (
       <section className="card">
-        <p>No se encontró el incidente.</p>
-        <Link href="/">← Volver</Link>
+        <EmptyState
+          icon={<Inbox />}
+          title="No se encontró el incidente"
+          description="Puede que haya sido eliminado o el enlace sea incorrecto."
+          action={
+            <Link href="/" className="btn btn-secondary btn-sm">
+              <ArrowLeft /> Volver a incidentes
+            </Link>
+          }
+        />
       </section>
     );
   }
@@ -67,36 +149,45 @@ export default function IncidentDetailPage() {
 
   return (
     <>
-      <Link href="/">← Volver a incidentes</Link>
+      <Link href="/" className="back-link">
+        <ArrowLeft /> Volver a incidentes
+      </Link>
 
       <section className="card">
-        <div className="toolbar">
-          <h2>{incident.title}</h2>
-          <div className="actions">
+        <div className="detail-head">
+          <div className="detail-head-main">
+            <h1 className="detail-title">{incident.title}</h1>
+            <div className="detail-badges">
+              <StatusBadge status={incident.status} />
+              <SeverityBadge severity={incident.severity} />
+              <span className="detail-id">{incident.id}</span>
+            </div>
+          </div>
+          <div className="toolbar-actions">
             {canAcknowledge && (
               <button
-                onClick={() => acknowledge().catch(() => undefined)}
+                type="button"
+                className="btn btn-primary"
+                onClick={handleAcknowledge}
                 disabled={acknowledgeState.loading}
               >
-                Reconocer
+                <Check /> {acknowledgeState.loading ? 'Reconociendo…' : 'Reconocer'}
               </button>
             )}
             {canResolve && (
               <button
-                className="secondary"
-                onClick={() => resolve().catch(() => undefined)}
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setResolveOpen(true)}
                 disabled={resolveState.loading}
               >
-                Resolver
+                <CheckCircle /> Resolver
               </button>
             )}
             {incident.postmortem ? (
-              <Link href={`/postmortems/${incident.id}`}>
-                <button type="button" className="secondary">
-                  {incident.postmortem.status === 'PUBLISHED'
-                    ? 'Ver postmortem'
-                    : 'Editar postmortem'}
-                </button>
+              <Link href={`/postmortems/${incident.id}`} className="btn btn-secondary">
+                <FileText />
+                {incident.postmortem.status === 'PUBLISHED' ? 'Ver postmortem' : 'Editar postmortem'}
               </Link>
             ) : (
               <GeneratePostmortemButton
@@ -107,39 +198,78 @@ export default function IncidentDetailPage() {
           </div>
         </div>
 
-        {actionError && <p className="error">{actionError.message}</p>}
+        {actionError && <p className="error inline-error">{actionError.message}</p>}
 
-        <dl className="details">
-          <dt>Servicio</dt>
-          <dd>{incident.service}</dd>
-          <dt>Severidad</dt>
-          <dd>
-            <SeverityBadge severity={incident.severity} />
-          </dd>
-          <dt>Estado</dt>
-          <dd>
-            <StatusBadge status={incident.status} />
-          </dd>
-          <dt>Responsable</dt>
-          <dd>{incident.assigneeId ?? '-'}</dd>
-          <dt>Creado</dt>
-          <dd>{formatDate(incident.createdAt)}</dd>
-          <dt>Actualizado</dt>
-          <dd>{formatDate(incident.updatedAt)}</dd>
-          <dt>Resuelto</dt>
-          <dd>{formatDate(incident.resolvedAt)}</dd>
-        </dl>
+        <div className="details-grid">
+          <div className="detail">
+            <span className="detail-label">Servicio</span>
+            <span className="detail-value service-name">
+              <Server /> {incident.service}
+            </span>
+          </div>
+          <div className="detail">
+            <span className="detail-label">Responsable</span>
+            <span className="detail-value">
+              {incident.assigneeId ? (
+                <span className="assignee">
+                  <span className="avatar" aria-hidden="true">
+                    {initials(incident.assigneeId)}
+                  </span>
+                  {incident.assigneeId}
+                </span>
+              ) : (
+                <span className="muted">Sin asignar</span>
+              )}
+            </span>
+          </div>
+          <div className="detail">
+            <span className="detail-label">Creado</span>
+            <span className="detail-value">{formatDate(incident.createdAt)}</span>
+          </div>
+          <div className="detail">
+            <span className="detail-label">Actualizado</span>
+            <span className="detail-value">{formatDate(incident.updatedAt)}</span>
+          </div>
+          <div className="detail">
+            <span className="detail-label">Resuelto</span>
+            <span className="detail-value">{formatDate(incident.resolvedAt)}</span>
+          </div>
+        </div>
+
+        {canResolve && (
+          <div className="detail-actions">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleEscalate}
+              disabled={escalateState.loading}
+            >
+              <Bolt /> {escalateState.loading ? 'Escalando…' : 'Escalar ahora'}
+            </button>
+            <span className="detail-actions-note">
+              Notifica de inmediato al siguiente nivel de la política de escalamiento.
+            </span>
+          </div>
+        )}
       </section>
 
       <AiAnalysisPanel incidentId={incident.id} currentSeverity={incident.severity} />
 
       <section className="card">
-        <h2>Alertas asociadas</h2>
+        <div className="card-head">
+          <h2 className="card-title">Alertas asociadas</h2>
+        </div>
         {incident.alerts == null && (
-          <p className="muted">No se pudieron cargar las alertas (servicio no disponible).</p>
+          <p className="muted section-gap">
+            No se pudieron cargar las alertas (servicio no disponible).
+          </p>
         )}
         {incident.alerts != null && incident.alerts.length === 0 && (
-          <p className="muted">Sin alertas asociadas.</p>
+          <EmptyState
+            icon={<Inbox />}
+            title="Sin alertas asociadas"
+            description="Este incidente no tiene alertas vinculadas."
+          />
         )}
         {incident.alerts != null && incident.alerts.length > 0 && (
           <div className="table-wrap">
@@ -168,7 +298,7 @@ export default function IncidentDetailPage() {
                         </span>
                       ))}
                     </td>
-                    <td>{formatDate(alert.lastReceivedAt)}</td>
+                    <td className="cell-muted">{formatDate(alert.lastReceivedAt)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -178,18 +308,67 @@ export default function IncidentDetailPage() {
       </section>
 
       <section className="card">
-        <h2>Timeline</h2>
-        {incident.timeline.length === 0 && <p className="muted">Sin eventos.</p>}
-        <ol className="timeline">
-          {incident.timeline.map((event) => (
-            <li key={event.id}>
-              <span className="time">{formatDate(event.createdAt)}</span>
-              <span className="msg">{event.message}</span>
-              <span className="actor">{event.actor}</span>
-            </li>
-          ))}
-        </ol>
+        <div className="card-head">
+          <h2 className="card-title">Timeline</h2>
+          <span className="muted" style={{ fontSize: '0.78rem' }}>
+            <Clock style={{ verticalAlign: '-2px', marginRight: 4 }} />
+            {incident.timeline.length} eventos
+          </span>
+        </div>
+        {incident.timeline.length === 0 ? (
+          <EmptyState icon={<Clock />} title="Sin eventos" description="Aún no hay actividad registrada." />
+        ) : (
+          <ol className="timeline">
+            {incident.timeline.map((event) => (
+              <li key={event.id} className="timeline-item">
+                <span className="timeline-marker" aria-hidden="true" />
+                <div className="timeline-content">
+                  <p className="timeline-msg">{event.message}</p>
+                  <div className="timeline-meta">
+                    <span className="timeline-actor">{event.actor}</span>
+                    <span className="timeline-time">{formatDate(event.createdAt)}</span>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
+
+      <Modal
+        open={resolveOpen}
+        onClose={() => setResolveOpen(false)}
+        title="Resolver incidente"
+        description="El incidente pasará a estado Resuelto y se detendrá el escalamiento."
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setResolveOpen(false)}
+              disabled={resolveState.loading}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleResolve}
+              disabled={resolveState.loading}
+            >
+              {resolveState.loading ? (
+                <>
+                  <span className="spinner" /> Resolviendo…
+                </>
+              ) : (
+                <>
+                  <CheckCircle /> Sí, resolver
+                </>
+              )}
+            </button>
+          </>
+        }
+      />
     </>
   );
 }

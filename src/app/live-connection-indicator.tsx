@@ -7,9 +7,13 @@ export function LiveConnectionIndicator() {
   const connected = status === 'live';
 
   return (
-    <span className={`connection-status${connected ? ' connected' : ''}`} role="status">
+    <span
+      className={`connection-status${connected ? ' connected' : ''}`}
+      role="status"
+      title={connected ? 'Conectado en tiempo real' : 'Reconectando la conexión en tiempo real'}
+    >
       <span aria-hidden="true" className="connection-dot" />
-      {connected ? 'En vivo' : 'Reconectando…'}
+      <span className="connection-label">{connected ? 'En vivo' : 'Reconectando'}</span>
     </span>
   );
 }

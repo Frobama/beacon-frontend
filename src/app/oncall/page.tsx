@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useQuery } from '@apollo/client';
+import { Calendar, Clock, Users } from '@/components/icons';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Skeleton } from '@/components/ui/Skeleton';
 import {
   LIST_TEAMS,
   ONCALL_OVERVIEW,
@@ -9,6 +12,7 @@ import {
   type Team,
 } from '@/graphql/operations';
 import { formatDate } from '@/lib/format';
+import { initials } from '@/lib/names';
 
 export default function OnCallPage() {
   const [selectedTeamId, setSelectedTeamId] = useState('');
@@ -23,14 +27,15 @@ export default function OnCallPage() {
   const teams = teamsQuery.data?.teams ?? [];
   const activeTeamId = selectedTeamId || teams[0]?.id || '';
 
-  const overviewQuery = useQuery<{ onCall: OnCallOverview['onCall']; escalationPolicies: OnCallOverview['escalationPolicies']; schedules: OnCallOverview['schedules'] }>(
-    ONCALL_OVERVIEW,
-    {
-      variables: { teamId: activeTeamId },
-      skip: !activeTeamId,
-      pollInterval: 30_000,
-    },
-  );
+  const overviewQuery = useQuery<{
+    onCall: OnCallOverview['onCall'];
+    escalationPolicies: OnCallOverview['escalationPolicies'];
+    schedules: OnCallOverview['schedules'];
+  }>(ONCALL_OVERVIEW, {
+    variables: { teamId: activeTeamId },
+    skip: !activeTeamId,
+    pollInterval: 30_000,
+  });
 
   const onCall = overviewQuery.data?.onCall ?? [];
   const policies = overviewQuery.data?.escalationPolicies ?? [];
@@ -42,11 +47,21 @@ export default function OnCallPage() {
 
   return (
     <>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">On-call</h1>
+          <p className="page-subtitle">Guardias, políticas de escalamiento y turnos del equipo.</p>
+        </div>
+      </div>
+
       <section className="card">
         <div className="toolbar">
-          <h2>Guardias</h2>
+          <div className="toolbar-left">
+            <h2 className="card-title">Guardias</h2>
+          </div>
           {teams.length > 0 && (
             <select
+              className="select filter-select"
               aria-label="Equipo"
               value={activeTeamId}
               onChange={(event) => setSelectedTeamId(event.target.value)}
@@ -60,47 +75,86 @@ export default function OnCallPage() {
           )}
         </div>
 
-        {teamsQuery.loading && !teamsQuery.data && <p className="muted">Cargando equipos…</p>}
+        {teamsQuery.loading && !teamsQuery.data && (
+          <p className="muted section-gap">Cargando equipos…</p>
+        )}
         {teamsQuery.error && (
-          <p className="error">No se pudieron cargar los equipos: {teamsQuery.error.message}</p>
+          <p className="error inline-error">
+            No se pudieron cargar los equipos: {teamsQuery.error.message}
+          </p>
         )}
         {!teamsQuery.loading && !teamsQuery.error && teams.length === 0 && (
-          <p className="muted">No hay equipos disponibles.</p>
+          <EmptyState icon={<Users />} title="No hay equipos disponibles" />
         )}
       </section>
 
       {activeTeamId && (
         <>
           {overviewQuery.loading && !overviewQuery.data && (
-            <p className="muted">Cargando guardias…</p>
+            <section className="card" aria-hidden="true">
+              <div className="oncall-grid">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <Skeleton key={index} className="skeleton-stat" />
+                ))}
+              </div>
+            </section>
           )}
           {overviewQuery.error && (
-            <p className="error">No se pudo cargar la guardia: {overviewQuery.error.message}</p>
+            <p className="error inline-error">
+              No se pudo cargar la guardia: {overviewQuery.error.message}
+            </p>
           )}
 
           {overviewQuery.data && (
             <>
               <section className="card">
-                <h2>De turno ahora</h2>
+                <div className="card-head">
+                  <div>
+                    <h2 className="card-title">De turno ahora</h2>
+                    <p className="card-subtitle">Personas que recibirán las notificaciones.</p>
+                  </div>
+                </div>
                 {onCall.length === 0 ? (
-                  <p className="muted">No hay personas de turno.</p>
+                  <EmptyState
+                    icon={<Users />}
+                    title="No hay personas de turno"
+                    description="Configura un calendario de turnos para este equipo."
+                  />
                 ) : (
                   <div className="oncall-grid">
-                    {[...onCall].sort((a, b) => a.level - b.level).map((person) => (
-                      <div className="person" key={person.userId}>
-                        <span className="level-tag">Nivel {person.level}</span>
-                        <strong>{person.name || person.userId}</strong>
-                        <span>{person.email || person.userId}</span>
-                      </div>
-                    ))}
+                    {[...onCall]
+                      .sort((a, b) => a.level - b.level)
+                      .map((person) => (
+                        <div className="person-card" key={person.userId}>
+                          <span className="person-avatar" aria-hidden="true">
+                            {initials(person.name || person.userId)}
+                          </span>
+                          <div className="person-info">
+                            <span className="person-name">{person.name || person.userId}</span>
+                            <span className="person-email">{person.email || person.userId}</span>
+                            <span className={`level-tag level-${person.level}`}>
+                              Nivel {person.level}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
                   </div>
                 )}
               </section>
 
               <section className="card">
-                <h2>Política de escalamiento</h2>
+                <div className="card-head">
+                  <div>
+                    <h2 className="card-title">Política de escalamiento</h2>
+                    <p className="card-subtitle">A quién se notifica y cuánto se espera en cada nivel.</p>
+                  </div>
+                </div>
                 {policies.length === 0 ? (
-                  <p className="muted">No hay políticas de escalamiento.</p>
+                  <EmptyState
+                    icon={<Clock />}
+                    title="No hay políticas de escalamiento"
+                    description="Define una política para escalar incidentes automáticamente."
+                  />
                 ) : (
                   <div className="table-wrap">
                     <table>
@@ -114,20 +168,26 @@ export default function OnCallPage() {
                       </thead>
                       <tbody>
                         {policies.flatMap((policy) =>
-                          [...(policy.levels ?? [])].sort((a, b) => a.level - b.level).map((level) => (
-                            <tr key={`${policy.id}-${level.level}`}>
-                              <td>{policy.name}</td>
-                              <td>{level.level}</td>
-                              <td>
-                                {(level.userIds ?? []).length === 0
-                                  ? 'Quien esté de turno según el calendario'
-                                  : (level.userIds ?? [])
-                                      .map((userId) => nameForUser(userId))
-                                      .join(', ')}
-                              </td>
-                              <td>{level.waitMinutes}</td>
-                            </tr>
-                          )),
+                          [...(policy.levels ?? [])]
+                            .sort((a, b) => a.level - b.level)
+                            .map((level) => (
+                              <tr key={`${policy.id}-${level.level}`}>
+                                <td>{policy.name}</td>
+                                <td>
+                                  <span className={`level-tag level-${level.level}`}>
+                                    Nivel {level.level}
+                                  </span>
+                                </td>
+                                <td>
+                                  {(level.userIds ?? []).length === 0
+                                    ? 'Quien esté de turno según el calendario'
+                                    : (level.userIds ?? [])
+                                        .map((userId) => nameForUser(userId))
+                                        .join(', ')}
+                                </td>
+                                <td className="cell-muted">{level.waitMinutes} min</td>
+                              </tr>
+                            )),
                         )}
                       </tbody>
                     </table>
@@ -136,9 +196,22 @@ export default function OnCallPage() {
               </section>
 
               <section className="card">
-                <h2>Turnos</h2>
+                <div className="card-head">
+                  <div>
+                    <h2 className="card-title">Turnos</h2>
+                    <p className="card-subtitle">Calendario de guardias configurado.</p>
+                  </div>
+                  <span className="muted" style={{ fontSize: '0.78rem' }}>
+                    <Calendar style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                    {schedules.length} calendarios
+                  </span>
+                </div>
                 {!hasShifts ? (
-                  <p className="muted">No hay turnos configurados.</p>
+                  <EmptyState
+                    icon={<Calendar />}
+                    title="No hay turnos configurados"
+                    description="Agrega turnos al calendario para cubrir la guardia."
+                  />
                 ) : (
                   <div className="table-wrap">
                     <table>
@@ -157,11 +230,22 @@ export default function OnCallPage() {
                             const end = new Date(shift.endsAt).getTime();
                             const current = now >= start && now <= end;
                             return (
-                              <tr className={current ? 'current' : undefined} key={`${schedule.id}-${shift.userId}-${shift.startsAt}`}>
+                              <tr
+                                className={current ? 'current' : undefined}
+                                key={`${schedule.id}-${shift.userId}-${shift.startsAt}`}
+                              >
                                 <td>{schedule.name}</td>
-                                <td>{nameForUser(shift.userId)}</td>
-                                <td>{formatDate(shift.startsAt)}</td>
-                                <td>{formatDate(shift.endsAt)}</td>
+                                <td>
+                                  <span className="assignee">
+                                    <span className="avatar" aria-hidden="true">
+                                      {initials(nameForUser(shift.userId))}
+                                    </span>
+                                    {nameForUser(shift.userId)}
+                                  </span>
+                                  {current && <span className="now-tag">Ahora</span>}
+                                </td>
+                                <td className="cell-muted">{formatDate(shift.startsAt)}</td>
+                                <td className="cell-muted">{formatDate(shift.endsAt)}</td>
                               </tr>
                             );
                           }),

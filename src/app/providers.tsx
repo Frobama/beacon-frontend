@@ -2,6 +2,7 @@
 
 import { ApolloProvider } from '@apollo/client';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { ToastProvider } from '@/components/ui/ToastProvider';
 import { makeClient, type LiveStatus } from '@/lib/apollo-client';
 
 const LiveStatusContext = createContext<LiveStatus>('connecting');
@@ -18,7 +19,9 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <ApolloProvider client={client}>
-      <LiveStatusContext.Provider value={liveStatus}>{children}</LiveStatusContext.Provider>
+      <LiveStatusContext.Provider value={liveStatus}>
+        <ToastProvider>{children}</ToastProvider>
+      </LiveStatusContext.Provider>
     </ApolloProvider>
   );
 }
